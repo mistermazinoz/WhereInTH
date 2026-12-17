@@ -1,0 +1,139 @@
+{
+  "evaluatedAt": "2026-12-17T12:38:28.166Z",
+  "modelId": "Xenova/siglip-base-patch16-224",
+  "dataset": {
+    "locationCount": 66,
+    "imageCount": 477,
+    "multiImageLocations": 64
+  },
+  "unitTests": {
+    "exifGpsThailand": true,
+    "exifGpsOutsideThailand": true,
+    "noExifDetection": true,
+    "emptyDatasetHandling": true,
+    "oodBlankRejected": true,
+    "oodNoiseRejected": true
+  },
+  "leaveOneOut": {
+    "totalQueries": 475,
+    "top1Hits": 347,
+    "top3Hits": 424,
+    "top1AccuracyPct": 73.05,
+    "top3AccuracyPct": 89.26,
+    "highConfidenceMatches": 372,
+    "perCategory": {
+      "temple": {
+        "total": 148,
+        "top1": 90,
+        "top3": 122
+      },
+      "mountain": {
+        "total": 73,
+        "top1": 46,
+        "top3": 62
+      },
+      "beach": {
+        "total": 88,
+        "top1": 54,
+        "top3": 76
+      },
+      "waterfall": {
+        "total": 29,
+        "top1": 29,
+        "top3": 29
+      },
+      "street": {
+        "total": 46,
+        "top1": 42,
+        "top3": 46
+      },
+      "landmark": {
+        "total": 69,
+        "top1": 65,
+        "top3": 67
+      },
+      "general": {
+        "total": 22,
+        "top1": 21,
+        "top3": 22
+      }
+    },
+    "sampleMisses": [
+      {
+        "queryImageId": "wat-arun__4",
+        "expected": "wat-arun",
+        "predictedTop1": "wat-chaiwatthanaram",
+        "top1VisualSim": 0.8458
+      },
+      {
+        "queryImageId": "wat-arun__6",
+        "expected": "wat-arun",
+        "predictedTop1": "wat-phra-kaew",
+        "top1VisualSim": 0.899
+      },
+      {
+        "queryImageId": "wat-arun__7",
+        "expected": "wat-arun",
+        "predictedTop1": "wat-chalong",
+        "top1VisualSim": 0.8867
+      },
+      {
+        "queryImageId": "wat-phra-kaew__2",
+        "expected": "wat-phra-kaew",
+        "predictedTop1": "wat-phra-singh",
+        "top1VisualSim": 0.8463
+      },
+      {
+        "queryImageId": "wat-phra-kaew__3",
+        "expected": "wat-phra-kaew",
+        "predictedTop1": "wat-arun",
+        "top1VisualSim": 0.819
+      },
+      {
+        "queryImageId": "wat-phra-kaew__4",
+        "expected": "wat-phra-kaew",
+        "predictedTop1": "wat-arun",
+        "top1VisualSim": 0.899
+      },
+      {
+        "queryImageId": "wat-phra-kaew__7",
+        "expected": "wat-phra-kaew",
+        "predictedTop1": "wat-paknam",
+        "top1VisualSim": 0.8204
+      },
+      {
+        "queryImageId": "wat-pho__2",
+        "expected": "wat-pho",
+        "predictedTop1": "wat-paknam",
+        "top1VisualSim": 0.7667
+      },
+      {
+        "queryImageId": "wat-pho__3",
+        "expected": "wat-pho",
+        "predictedTop1": "wat-arun",
+        "top1VisualSim": 0.723
+      },
+      {
+        "queryImageId": "wat-pho__8",
+        "expected": "wat-pho",
+        "predictedTop1": "wat-chedi-luang",
+        "top1VisualSim": 0.7934
+      }
+    ]
+  },
+  "performance": {
+    "cachedModelLoadMs": 309,
+    "avgImageInferenceMs": 105,
+    "avgVectorSearchMs": 0.63
+  },
+  "oodDetails": {
+    "blankGray": {
+      "status": "low_confidence",
+      "topVisualSim": 0.7259
+    },
+    "noisePattern": {
+      "status": "low_confidence",
+      "topVisualSim": 0.7516
+    }
+  }
+}
