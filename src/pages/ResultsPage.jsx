@@ -16,6 +16,11 @@ import MapView from '../components/MapView';
 import ResultCard from '../components/ResultCard';
 import { useApp } from '../context/AppContext';
 import { formatCoords, getGoogleMapsUrl } from '../utils/geoUtils';
+import {
+  sanitizeHttpUrl,
+  sanitizeImageSrc,
+  TRUSTED_EXTERNAL_LINK_HOSTS,
+} from '../utils/security';
 
 export default function ResultsPage() {
   const { lastResult, clearSelectedFile } = useApp();
@@ -61,7 +66,15 @@ export default function ResultsPage() {
     analyzedAt,
   } = lastResult;
 
-  const displayImage = imageUrl || thumbnailUrl;
+  const displayImage = sanitizeImageSrc(imageUrl || thumbnailUrl, {
+    allowBlob: true,
+    allowRasterDataUrl: true,
+  });
+  const safeExifMapsUrl = exif?.hasGps
+    ? sanitizeHttpUrl(getGoogleMapsUrl(exif.gps.lat, exif.gps.lng, 'EXIF GPS Location'), {
+        allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+      })
+    : null;
   const isUnreliable = status === 'low_confidence' || status === 'no_dataset' || status === 'outside_thailand';
 
   return (
@@ -137,15 +150,17 @@ export default function ResultsPage() {
               และจับคู่กับสถานที่ใกล้เคียงที่สุดในฐานข้อมูลประเทศไทย
             </p>
           </div>
-          <a
-            href={getGoogleMapsUrl(exif.gps.lat, exif.gps.lng, 'EXIF GPS Location')}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            <Navigation className="h-3.5 w-3.5" />
-            นำทางไปยังพิกัด EXIF
-          </a>
+          {safeExifMapsUrl && (
+            <a
+              href={safeExifMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              <Navigation className="h-3.5 w-3.5" />
+              นำทางไปยังพิกัด EXIF
+            </a>
+          )}
         </div>
       )}
 

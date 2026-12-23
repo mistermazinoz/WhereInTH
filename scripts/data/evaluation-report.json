@@ -1,5 +1,5 @@
 {
-  "evaluatedAt": "2026-12-17T12:38:28.166Z",
+  "evaluatedAt": "2026-12-23T07:09:30.634Z",
   "modelId": "Xenova/siglip-base-patch16-224",
   "dataset": {
     "locationCount": 66,
@@ -122,9 +122,9 @@
     ]
   },
   "performance": {
-    "cachedModelLoadMs": 309,
-    "avgImageInferenceMs": 105,
-    "avgVectorSearchMs": 0.63
+    "cachedModelLoadMs": 390,
+    "avgImageInferenceMs": 93,
+    "avgVectorSearchMs": 0.64
   },
   "oodDetails": {
     "blankGray": {

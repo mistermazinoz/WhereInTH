@@ -1,9 +1,17 @@
+import { logSecurityEvent, sanitizeFilename } from './security.js';
+
 export const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MAX_IMAGE_DIMENSION = 12000;
+export const MAX_IMAGE_PIXELS = 64_000_000; // 64 MP cap against decompression bombs
+
 export const ALLOWED_MIME_TYPES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
 ]);
+
+const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const DANGEROUS_EXT_RE = /\.(svg|svgz|html?|xhtml|js|mjs|cjs|php|phtml|asp|aspx|jsp|exe|bat|cmd|ps1|sh|dll|msi)$/i;
 
 /**
  * Verify file magic bytes to prevent spoofed non-image uploads.
@@ -46,11 +54,30 @@ async function checkMagicBytes(file) {
 }
 
 /**
- * Validate uploaded image file (MIME type, magic bytes, file size).
+ * Validate uploaded image file (extension, MIME type, magic bytes, file size).
  */
 export async function validateImageFile(file) {
   if (!file) {
     return { valid: false, error: 'กรุณาเลือกไฟล์รูปภาพก่อนเริ่มการวิเคราะห์' };
+  }
+
+  const safeName = sanitizeFilename(file.name);
+  if (DANGEROUS_EXT_RE.test(safeName)) {
+    logSecurityEvent('blocked_dangerous_file_extension', 'high', { fileName: safeName });
+    return {
+      valid: false,
+      error: 'ไม่อนุญาตให้อัปโหลดไฟล์สคริปต์ ไฟล์ SVG หรือไฟล์ปฏิบัติการ กรุณาใช้ภาพ JPEG, PNG หรือ WebP เท่านั้น',
+    };
+  }
+
+  const dotIdx = safeName.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? safeName.slice(dotIdx).toLowerCase() : '';
+  if (ext && !ALLOWED_EXTENSIONS.has(ext)) {
+    logSecurityEvent('blocked_invalid_extension', 'medium', { ext });
+    return {
+      valid: false,
+      error: `นามสกุลไฟล์ไม่รองรับ (${ext}) กรุณาใช้ไฟล์ .jpg, .jpeg, .png หรือ .webp เท่านั้น`,
+    };
   }
 
   if (file.size === 0) {
@@ -59,6 +86,7 @@ export async function validateImageFile(file) {
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
     const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+    logSecurityEvent('blocked_oversized_file', 'medium', { sizeBytes: file.size });
     return {
       valid: false,
       error: `ขนาดไฟล์ (${sizeMB} MB) เกินกำหนดสูงสุด 15 MB กรุณาย่อขนาดภาพแล้วลองใหม่`,
@@ -66,6 +94,7 @@ export async function validateImageFile(file) {
   }
 
   if (!ALLOWED_MIME_TYPES.has(file.type)) {
+    logSecurityEvent('blocked_invalid_mime', 'medium', { mime: file.type || 'unknown' });
     return {
       valid: false,
       error: `รองรับเฉพาะไฟล์ภาพ JPEG, PNG และ WebP เท่านั้น (พบ: ${file.type || 'ไม่ระบุชนิดไฟล์'})`,
@@ -74,13 +103,17 @@ export async function validateImageFile(file) {
 
   const detectedType = await checkMagicBytes(file);
   if (!detectedType) {
+    logSecurityEvent('blocked_spoofed_magic_bytes', 'high', {
+      declaredMime: file.type,
+      fileName: safeName,
+    });
     return {
       valid: false,
       error: 'ไฟล์ที่อัปโหลดไม่ใช่ไฟล์ภาพที่ถูกต้อง หรือไฟล์อาจเสียหาย',
     };
   }
 
-  return { valid: true, detectedType };
+  return { valid: true, detectedType, safeName };
 }
 
 /**
@@ -94,6 +127,23 @@ export function inspectImageQuality(file) {
     img.onload = () => {
       const width = img.naturalWidth;
       const height = img.naturalHeight;
+
+      if (
+        width <= 0 ||
+        height <= 0 ||
+        width > MAX_IMAGE_DIMENSION ||
+        height > MAX_IMAGE_DIMENSION ||
+        width * height > MAX_IMAGE_PIXELS
+      ) {
+        URL.revokeObjectURL(url);
+        logSecurityEvent('blocked_decompression_bomb', 'high', { width, height });
+        reject(
+          new Error(
+            `ความละเอียดภาพ (${width}×${height} px) เกินขอบเขตความปลอดภัยสูงสุด (ไม่เกิน ${MAX_IMAGE_DIMENSION} px และ 64 ล้านพิกเซล)`
+          )
+        );
+        return;
+      }
 
       // Downsample onto a small canvas to estimate sharpness (Laplacian variance)
       const sampleSize = 160;

@@ -12,7 +12,8 @@
     "data:wikimedia": "node scripts/collect-wikimedia.mjs",
     "data:index": "node scripts/build-index.mjs",
     "data:all": "node scripts/collect-osm.mjs && node scripts/collect-wikimedia.mjs && node scripts/build-index.mjs",
-    "test:eval": "node scripts/evaluate-accuracy.mjs"
+    "test:eval": "node scripts/evaluate-accuracy.mjs",
+    "test:security": "node scripts/security-test.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

@@ -3,8 +3,10 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { ExternalLink, Navigation } from 'lucide-react';
 import { THAILAND_CENTER, formatCoords, getGoogleMapsUrl } from '../utils/geoUtils';
+import { escapeHtml, sanitizeHttpUrl, TRUSTED_EXTERNAL_LINK_HOSTS } from '../utils/security';
 
 function createNumberedMarkerIcon(label, isSelected = false, isGps = false) {
+  const safeLabel = escapeHtml(label);
   const bg = isGps ? '#059669' : isSelected ? '#0284C7' : '#0A192F';
   const ring = isSelected ? 'box-shadow:0 0 0 4px rgba(14,165,233,0.35),0 6px 14px rgba(10,25,47,0.3);' : 'box-shadow:0 4px 12px rgba(10,25,47,0.28);';
   return L.divIcon({
@@ -15,7 +17,7 @@ function createNumberedMarkerIcon(label, isSelected = false, isGps = false) {
       display:flex;align-items:center;justify-content:center;
       font-weight:700;font-size:13px;font-family:Inter,sans-serif;
       ${ring}
-    ">${label}</div>`,
+    ">${safeLabel}</div>`,
     iconSize: [34, 34],
     iconAnchor: [17, 17],
     popupAnchor: [0, -18],
@@ -99,7 +101,7 @@ export default function MapView({
           className="h-full w-full"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
@@ -137,20 +139,28 @@ export default function MapView({
                   </div>
 
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <a
-                      href={getGoogleMapsUrl(pt.lat, pt.lng, pt.name)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-600"
-                    >
-                      <Navigation className="h-3 w-3" />
-                      Google Maps
-                    </a>
-                    {pt.osmUrl && (
+                    {sanitizeHttpUrl(getGoogleMapsUrl(pt.lat, pt.lng, pt.name), {
+                      allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+                    }) && (
                       <a
-                        href={pt.osmUrl}
+                        href={sanitizeHttpUrl(getGoogleMapsUrl(pt.lat, pt.lng, pt.name), {
+                          allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+                        })}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-600"
+                      >
+                        <Navigation className="h-3 w-3" />
+                        Google Maps
+                      </a>
+                    )}
+                    {sanitizeHttpUrl(pt.osmUrl, { allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS }) && (
+                      <a
+                        href={sanitizeHttpUrl(pt.osmUrl, {
+                          allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         OSM

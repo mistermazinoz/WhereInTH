@@ -3,6 +3,14 @@
  * Handles empty or missing datasets honestly without fabricating fallback data.
  */
 
+import {
+  sanitizeHttpUrl,
+  sanitizeImageSrc,
+  sanitizeText,
+  TRUSTED_EXTERNAL_LINK_HOSTS,
+  TRUSTED_REFERENCE_IMAGE_HOSTS,
+} from '../utils/security.js';
+
 const DATASET_URL = '/data/thailand-index.json';
 
 let cachedDataset = null;
@@ -72,19 +80,44 @@ export async function loadDataset({ force = false } = {}) {
       const rawImages = Array.isArray(raw?.images) ? raw.images : [];
 
       const locationMap = new Map();
-      const hydratedLocations = locations.map((loc) => {
-        const hydrated = {
-          ...loc,
-          textEmbedding: decodeEmbedding(loc.textEmbedding, quantization),
-          centroidEmbedding: decodeEmbedding(loc.centroidEmbedding, quantization),
-        };
-        locationMap.set(loc.id, hydrated);
-        return hydrated;
-      });
+      const hydratedLocations = locations
+        .filter((loc) => loc && typeof loc === 'object' && typeof loc.id === 'string')
+        .map((loc) => {
+          const hydrated = {
+            ...loc,
+            id: sanitizeText(loc.id, 80),
+            name: sanitizeText(loc.name, 160),
+            nameTh: sanitizeText(loc.nameTh, 160),
+            province: sanitizeText(loc.province, 80),
+            category: sanitizeText(loc.category, 40),
+            lat: typeof loc.lat === 'number' && Number.isFinite(loc.lat) ? loc.lat : null,
+            lng: typeof loc.lng === 'number' && Number.isFinite(loc.lng) ? loc.lng : null,
+            osmId: sanitizeText(loc.osmId, 64) || null,
+            osmUrl: sanitizeHttpUrl(loc.osmUrl, { allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS }),
+            textEmbedding: decodeEmbedding(loc.textEmbedding, quantization),
+            centroidEmbedding: decodeEmbedding(loc.centroidEmbedding, quantization),
+          };
+          locationMap.set(hydrated.id, hydrated);
+          return hydrated;
+        });
 
       const hydratedImages = rawImages
+        .filter((img) => img && typeof img === 'object')
         .map((img) => ({
           ...img,
+          id: sanitizeText(img.id, 100),
+          locationId: sanitizeText(img.locationId, 80),
+          title: sanitizeText(img.title, 200),
+          url: sanitizeImageSrc(img.url, { allowedHosts: TRUSTED_REFERENCE_IMAGE_HOSTS }),
+          thumbUrl: sanitizeImageSrc(img.thumbUrl, { allowedHosts: TRUSTED_REFERENCE_IMAGE_HOSTS }),
+          author: sanitizeText(img.author, 140),
+          license: sanitizeText(img.license, 80),
+          licenseUrl: sanitizeHttpUrl(img.licenseUrl, {
+            allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+          }),
+          sourcePageUrl: sanitizeHttpUrl(img.sourcePageUrl, {
+            allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+          }),
           embedding: decodeEmbedding(img.embedding, quantization),
         }))
         .filter((img) => img.embedding && locationMap.has(img.locationId));
@@ -116,10 +149,10 @@ export async function loadDataset({ force = false } = {}) {
       };
 
       return cachedDataset;
-    } catch (err) {
+    } catch {
       cachedDataset = {
         available: false,
-        reason: `ไม่สามารถโหลดฐานข้อมูลอ้างอิงได้ (${err.message})`,
+        reason: 'ไม่สามารถโหลดฐานข้อมูลอ้างอิงได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
         meta: {
           locationCount: 0,
           imageCount: 0,

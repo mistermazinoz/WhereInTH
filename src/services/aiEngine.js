@@ -1,4 +1,5 @@
 import { resizeImageForModel } from '../utils/imageValidation';
+import { sanitizeUserError, logSecurityEvent } from '../utils/security';
 
 export const MODEL_ID = 'Xenova/siglip-base-patch16-224';
 
@@ -173,8 +174,11 @@ class AIEngine {
         this.processor = null;
         this.visionModel = null;
         this.backend = null;
-        this.lastError =
-          err?.message || 'ไม่สามารถโหลดโมเดล SigLIP ONNX ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต';
+        this.lastError = sanitizeUserError(
+          err,
+          'ไม่สามารถโหลดโมเดล SigLIP ONNX ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่'
+        );
+        logSecurityEvent('ai_model_load_failed', 'low', { backend: preferredBackend });
         this.setStatus(AI_STATUS.FAILED);
         throw new Error(this.lastError, { cause: err });
       } finally {
@@ -225,7 +229,11 @@ class AIEngine {
         modelId: MODEL_ID,
       };
     } catch (err) {
-      this.lastError = err?.message || 'เกิดข้อผิดพลาดระหว่างการแปลงภาพเป็น Embedding';
+      this.lastError = sanitizeUserError(
+        err,
+        'เกิดข้อผิดพลาดระหว่างการแปลงภาพเป็น Embedding กรุณาลองใช้ภาพอื่น'
+      );
+      logSecurityEvent('ai_inference_failed', 'low', { backend: this.backend || 'unknown' });
       this.setStatus(AI_STATUS.FAILED);
       throw new Error(this.lastError, { cause: err });
     }

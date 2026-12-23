@@ -40,11 +40,13 @@ function dmsToDecimal(dms, ref) {
   return Number(decimal.toFixed(6));
 }
 
+const MAX_TIFF_ENTRIES = 128;
+
 function parseGpsIfd(view, tiffStart, gpsIfdOffset, littleEndian) {
   const start = tiffStart + gpsIfdOffset;
-  if (start + 2 > view.byteLength) return null;
+  if (start < tiffStart || start + 2 > view.byteLength) return null;
 
-  const entryCount = view.getUint16(start, littleEndian);
+  const entryCount = Math.min(view.getUint16(start, littleEndian), MAX_TIFF_ENTRIES);
   const raw = {};
 
   for (let i = 0; i < entryCount; i++) {
@@ -154,9 +156,9 @@ export function parseExifFromArrayBuffer(buffer) {
 
         const firstIfdOffset = view.getUint32(tiffStart + 4, littleEndian);
         const ifd0Start = tiffStart + firstIfdOffset;
-        if (ifd0Start + 2 > maxOffset) return empty;
+        if (ifd0Start < tiffStart || ifd0Start + 2 > maxOffset) return empty;
 
-        const entryCount = view.getUint16(ifd0Start, littleEndian);
+        const entryCount = Math.min(view.getUint16(ifd0Start, littleEndian), MAX_TIFF_ENTRIES);
         let gpsIfdOffset = null;
         let make = null;
         let model = null;

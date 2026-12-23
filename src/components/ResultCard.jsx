@@ -9,6 +9,12 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { formatCoords, getGoogleMapsUrl, getCategoryLabel } from '../utils/geoUtils';
+import {
+  sanitizeHttpUrl,
+  sanitizeImageSrc,
+  TRUSTED_EXTERNAL_LINK_HOSTS,
+  TRUSTED_REFERENCE_IMAGE_HOSTS,
+} from '../utils/security';
 
 const RELIABILITY_STYLES = {
   verified_gps: {
@@ -42,6 +48,24 @@ export default function ResultCard({
   const rel = RELIABILITY_STYLES[result.reliabilityLevel] || RELIABILITY_STYLES.low;
   const RelIcon = rel.Icon;
   const hasCoords = typeof result.lat === 'number' && typeof result.lng === 'number';
+  const safeRefImgSrc = sanitizeImageSrc(
+    result.referenceImage?.thumbUrl || result.referenceImage?.url,
+    { allowedHosts: TRUSTED_REFERENCE_IMAGE_HOSTS }
+  );
+  const safeGoogleMapsUrl = hasCoords
+    ? sanitizeHttpUrl(getGoogleMapsUrl(result.lat, result.lng, result.nameTh || result.name), {
+        allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+      })
+    : null;
+  const safeOsmUrl = sanitizeHttpUrl(result.osmUrl, {
+    allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+  });
+  const safeSourcePageUrl = sanitizeHttpUrl(result.referenceImage?.sourcePageUrl, {
+    allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+  });
+  const safeLicenseUrl = sanitizeHttpUrl(result.referenceImage?.licenseUrl, {
+    allowedHosts: TRUSTED_EXTERNAL_LINK_HOSTS,
+  });
 
   return (
     <article
@@ -55,11 +79,12 @@ export default function ResultCard({
       <div className="grid gap-0 sm:grid-cols-12">
         {/* Reference Image Column */}
         <div className="relative bg-slate-100 sm:col-span-4">
-          {result.referenceImage?.url ? (
+          {safeRefImgSrc ? (
             <img
-              src={result.referenceImage.thumbUrl || result.referenceImage.url}
+              src={safeRefImgSrc}
               alt={`ภาพอ้างอิง ${result.nameTh || result.name}`}
               loading="lazy"
+              referrerPolicy="no-referrer"
               className="h-52 w-full object-cover sm:h-full"
             />
           ) : (
@@ -174,11 +199,11 @@ export default function ResultCard({
           {/* Actions & Wikimedia Attribution */}
           <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3">
             <div className="flex flex-wrap items-center gap-2">
-              {hasCoords && (
+              {safeGoogleMapsUrl && (
                 <a
-                  href={getGoogleMapsUrl(result.lat, result.lng, result.nameTh || result.name)}
+                  href={safeGoogleMapsUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-600"
                 >
@@ -186,11 +211,11 @@ export default function ResultCard({
                   เปิดใน Google Maps
                 </a>
               )}
-              {result.osmUrl && (
+              {safeOsmUrl && (
                 <a
-                  href={result.osmUrl}
+                  href={safeOsmUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                 >
@@ -203,21 +228,25 @@ export default function ResultCard({
             {result.referenceImage && (
               <div className="text-[11px] leading-snug text-slate-500">
                 ภาพอ้างอิง:{' '}
-                <a
-                  href={result.referenceImage.sourcePageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="underline hover:text-sky-600"
-                >
-                  {result.referenceImage.title || 'Wikimedia Commons'}
-                </a>{' '}
-                โดย <span className="font-medium text-slate-700">{result.referenceImage.author || 'Unknown'}</span> •{' '}
-                {result.referenceImage.licenseUrl ? (
+                {safeSourcePageUrl ? (
                   <a
-                    href={result.referenceImage.licenseUrl}
+                    href={safeSourcePageUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="underline hover:text-sky-600"
+                  >
+                    {result.referenceImage.title || 'Wikimedia Commons'}
+                  </a>
+                ) : (
+                  <span>{result.referenceImage.title || 'Wikimedia Commons'}</span>
+                )}{' '}
+                โดย <span className="font-medium text-slate-700">{result.referenceImage.author || 'Unknown'}</span> •{' '}
+                {safeLicenseUrl ? (
+                  <a
+                    href={safeLicenseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     className="underline hover:text-sky-600"
                   >

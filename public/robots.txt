@@ -1,0 +1,15 @@
+# WhereInTH — Search Engine Crawler Control
+# Note: robots.txt requests crawlers not to index this site; it is NOT an access control mechanism.
+# For strict private access, enable Vercel Deployment Protection or server-side authentication.
+
+User-agent: *
+Disallow: /
+
+User-agent: Googlebot
+Disallow: /
+
+User-agent: Googlebot-Image
+Disallow: /
+
+User-agent: Bingbot
+Disallow: /

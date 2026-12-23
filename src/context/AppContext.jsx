@@ -15,8 +15,19 @@ import {
   createThumbnailDataUrl,
 } from '../utils/imageValidation';
 import { formatCoords } from '../utils/geoUtils';
+import {
+  AnalysisRateLimiter,
+  sanitizeFilename,
+  sanitizeUserError,
+  logSecurityEvent,
+} from '../utils/security';
 
 const AppContext = createContext(null);
+const analysisRateLimiter = new AnalysisRateLimiter({
+  maxRequests: 8,
+  windowMs: 60_000,
+  cooldownMs: 15_000,
+});
 
 const INITIAL_ANALYSIS_STATE = {
   status: 'idle', // 'idle' | 'running' | 'completed' | 'error'
@@ -135,6 +146,16 @@ export function AppProvider({ children }) {
     async (fileToAnalyze) => {
       const file = fileToAnalyze || selectedFile;
       if (!file) return;
+
+      const rateCheck = analysisRateLimiter.checkAndRecord();
+      if (!rateCheck.allowed) {
+        setAnalysisState({
+          ...INITIAL_ANALYSIS_STATE,
+          status: 'error',
+          error: rateCheck.message,
+        });
+        return;
+      }
 
       const totalStart = performance.now();
       aiEngine.resetError();
@@ -285,9 +306,12 @@ export function AppProvider({ children }) {
         }
 
         const totalMs = Math.round(performance.now() - totalStart);
+        if (searchOutcome.status === 'outside_thailand') {
+          logSecurityEvent('exif_gps_outside_thailand', 'low', { fileName: sanitizeFilename(file.name) });
+        }
         const resultRecord = {
           id: `scan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          fileName: file.name,
+          fileName: sanitizeFilename(file.name),
           imageUrl: previewUrlRef.current,
           thumbnailUrl,
           method,
@@ -324,7 +348,10 @@ export function AppProvider({ children }) {
         setAnalysisState((prev) => ({
           ...prev,
           status: 'error',
-          error: err?.message || 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุระหว่างวิเคราะห์ภาพ',
+          error: sanitizeUserError(
+            err,
+            'เกิดข้อผิดพลาดระหว่างวิเคราะห์ภาพ กรุณาลองใหม่อีกครั้ง'
+          ),
           elapsedMs: totalMs,
         }));
       }

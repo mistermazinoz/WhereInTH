@@ -7,6 +7,21 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Environment & Secrets (NEVER commit secrets or credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.cert
+*.crt
+*.sqlite
+*.db
+secrets.*
+
+# Build & Dependencies
 node_modules
 dist
 dist-ssr
